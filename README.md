@@ -11,6 +11,15 @@ docker compose up --build
 
 Open `http://localhost:3000`. The mock provider works without credentials.
 
+For a complete demo workspace, click **Load demo workspace** on an empty dashboard or run:
+
+```bash
+docker compose exec api python scripts/seed_demo.py
+```
+
+This creates 40 approved corrections, a versioned 32/8 training-eval split, a completed mock
+candidate, and a similarity-based candidate report.
+
 ## Validation status
 
 - The deterministic mock provider passes the complete import, review, compile, train, and eval workflow.
@@ -35,5 +44,8 @@ This uploads the file, creates a fine-tune, polls until completion, and runs can
 
 ```bash
 cd apps/api && pytest
-pnpm install && pnpm typecheck && pnpm build
+pnpm install && pnpm typecheck && pnpm lint && pnpm build && pnpm test:e2e
 ```
+
+Database changes are managed through Alembic. API startup automatically upgrades an empty database
+and safely stamps databases created by the pre-migration MVP.

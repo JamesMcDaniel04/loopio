@@ -29,7 +29,7 @@ export default function SettingsPage() {
     <PageHeader eyebrow="Workspace security" title="Bring your own provider access." description="Raw keys are never returned by the API. Stored credentials are encrypted with AES-256-GCM under the workspace master key." />
     {error && <p className="error">{error}</p>}{message && <p className="success">{message}</p>}
     <section className="grid-2 reveal">
-      <div className="panel"><div className="panel-header"><div><h2>Configure provider</h2><p>Saving a provider again replaces its existing credential.</p></div><KeyRound size={20}/></div>
+      <div className="panel"><div className="panel-header"><div><h2>Configure provider</h2><p>Keys are validated before encrypted storage. Saving again replaces the existing credential.</p></div><KeyRound size={20}/></div>
         <div className="stack"><label>Provider<select value={provider} onChange={(event) => setProvider(event.target.value)}><option value="together">Together AI · training + inference</option><option value="openai">OpenAI · embeddings only</option></select></label><label>API key<input type="password" value={key} onChange={(event) => setKey(event.target.value)} placeholder="Key is encrypted before persistence" /></label><button className="btn btn-primary" disabled={key.length < 8} onClick={save}>Encrypt and store key</button><Notice>Set a strong, random CREDENTIAL_MASTER_KEY before using real credentials. The development default is not acceptable outside local use.</Notice></div>
       </div>
       <div className="panel"><div className="panel-header"><div><h2>Stored credentials</h2><p>Metadata only. Raw values never leave the API.</p></div></div>

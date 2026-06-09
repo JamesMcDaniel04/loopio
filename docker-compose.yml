@@ -24,7 +24,7 @@ services:
   api:
     build:
       context: ./apps/api
-    command: uvicorn loopforge.main:app --host 0.0.0.0 --port 8000 --reload
+    command: python scripts/start_api.py --reload
     env_file:
       - path: .env
         required: false
@@ -75,7 +75,7 @@ services:
   beat:
     build:
       context: ./apps/api
-    command: celery -A loopforge.worker.celery beat --loglevel=INFO
+    command: celery -A loopforge.worker.celery beat --loglevel=INFO --schedule=/tmp/celerybeat-schedule
     env_file:
       - path: .env
         required: false

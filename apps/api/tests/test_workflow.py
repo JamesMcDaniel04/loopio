@@ -91,3 +91,31 @@ def test_recommendation_rules() -> None:
     assert recommendation(20, 15, 1, config)[0] == "passed_gate"
     assert recommendation(20, 5, 5, config)[0] == "failed_gate"
     assert recommendation(20, 15, 3, config)[0] == "manual_review"
+
+
+def test_demo_seed_builds_complete_report(client) -> None:
+    seeded = client.post("/demo/seed")
+    assert seeded.status_code == 200
+    payload = seeded.json()
+    assert payload["traces"] == 40
+    report = client.get(f"/jobs/{payload['job_id']}/report").json()
+    assert report["job"]["status"] == "complete"
+    assert report["dataset"]["training_count"] == 32
+    assert report["dataset"]["eval_count"] == 8
+    assert report["eval"]["eval_count"] == 8
+
+    duplicate = client.post("/demo/seed")
+    assert duplicate.status_code == 400
+
+
+def test_credentials_are_validated_before_storage(client, monkeypatch) -> None:
+    def reject_key(provider: str, api_key: str) -> None:
+        raise ValueError(f"{provider} rejected the credential")
+
+    monkeypatch.setattr("loopforge.main.validate_provider_credential", reject_key)
+    response = client.put(
+        "/credentials/together",
+        json={"provider": "together", "api_key": "invalid-key"},
+    )
+    assert response.status_code == 400
+    assert client.get("/credentials").json() == []

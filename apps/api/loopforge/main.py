@@ -7,7 +7,7 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from .database import Base, engine, get_db
+from .database import get_db
 from .models import (
     Correction,
     DatasetStatus,
@@ -19,7 +19,7 @@ from .models import (
     TrainingJob,
 )
 from .schemas import CorrectionUpdate, CredentialUpsert, EvalCreate, ImportCommit, JobCreate
-from .security import encrypt_secret
+from .security import encrypt_secret, sanitize_provider_error
 from .services import (
     ALLOWED_TAGS,
     commit_import,
@@ -27,14 +27,15 @@ from .services import (
     dataset_jsonl,
     parse_upload,
     run_eval,
+    seed_demo_workspace,
     utcnow,
+    validate_provider_credential,
 )
 from .worker import submit_training_job_task
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    Base.metadata.create_all(engine)
     yield
 
 
@@ -193,6 +194,11 @@ def upsert_credential(
 ) -> dict[str, Any]:
     if provider != body.provider:
         raise HTTPException(status_code=400, detail="Provider path and body must match")
+    try:
+        validate_provider_credential(provider, body.api_key)
+    except Exception as error:
+        detail = sanitize_provider_error(error).replace(body.api_key, "[redacted]")
+        raise HTTPException(status_code=400, detail=detail) from error
     credential = session.scalar(
         select(ProviderCredential).where(ProviderCredential.provider == provider)
     )
@@ -206,6 +212,15 @@ def upsert_credential(
         session.add(credential)
     session.commit()
     return {"provider": provider, "configured": True, "updated_at": credential.updated_at}
+
+
+@app.post("/demo/seed")
+def seed_demo(session: Session = Depends(get_db)) -> dict[str, str | int | bool]:
+    try:
+        return seed_demo_workspace(session)
+    except Exception as error:
+        session.rollback()
+        raise fail(error) from error
 
 
 @app.delete("/credentials/{provider}", status_code=204)

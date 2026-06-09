@@ -10,6 +10,7 @@ import { Empty, PageHeader, Status, formatDate } from "@/components/ui";
 export default function DashboardPage() {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   useEffect(() => {
     api<Dashboard>("/dashboard").then(setData).catch((err) => setError(err.message));
   }, []);
@@ -20,15 +21,26 @@ export default function DashboardPage() {
     ["Dataset versions", data?.datasets ?? 0],
     ["Candidate jobs", data?.jobs ?? 0],
   ];
+  async function seedDemo() {
+    setError("");
+    try {
+      await api("/demo/seed", { method: "POST" });
+      setMessage("Demo workspace seeded with 40 approved corrections and a complete mock report.");
+      setData(await api<Dashboard>("/dashboard"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Demo seed failed");
+    }
+  }
   return (
     <>
       <PageHeader
         eyebrow="Control room / single workspace"
         title="Turn corrections into a candidate worth testing."
         description="LoopForge owns the workflow after feedback is confirmed: review the failure, compile the approved answer, train a candidate, and inspect the evidence."
-        actions={<Link className="btn btn-primary" href="/import"><Inbox size={15} /> Import traces</Link>}
+        actions={<><button className="btn" onClick={seedDemo}>Load demo workspace</button><Link className="btn btn-primary" href="/import"><Inbox size={15} /> Import traces</Link></>}
       />
       {error && <p className="error">{error}</p>}
+      {message && <p className="success">{message}</p>}
       <section className="stats reveal">
         {stats.map(([label, value]) => <div className="stat" key={label}><span>{label}</span><strong>{value}</strong></div>)}
       </section>

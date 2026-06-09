@@ -1,3 +1,4 @@
+alembic<2,>=1.15
 celery[redis]<6,>=5.4
 cryptography<46,>=44
 fastapi<1,>=0.115

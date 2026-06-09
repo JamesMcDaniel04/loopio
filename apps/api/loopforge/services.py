@@ -45,6 +45,16 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def validate_provider_credential(provider: str, api_key: str) -> None:
+    if provider == "together":
+        get_provider(provider, api_key).validate_credential()
+        return
+    if provider == "openai":
+        OpenAI(api_key=api_key).models.list()
+        return
+    raise ValueError(f"Unsupported credential provider: {provider}")
+
+
 def normalized(value: str) -> str:
     return re.sub(r"\s+", " ", value.strip().lower())
 
@@ -319,3 +329,141 @@ def run_eval(session: Session, job_id: str, config: EvalCreate) -> EvalRun:
     session.commit()
     session.refresh(eval_run)
     return eval_run
+
+
+DEMO_CASES = [
+    (
+        "How do I reset a teammate's password?",
+        "Tell them to create a new account.",
+        "Admins cannot reset member passwords.",
+        "Ask the teammate to use Forgot password on the sign-in page. For security, workspace "
+        "admins cannot set or view another member's password.",
+        "wrong_facts",
+    ),
+    (
+        "Why was my card charged twice?",
+        "Both charges are final.",
+        "One charge is usually a temporary authorization.",
+        "Check whether one entry is pending. A pending authorization normally disappears within "
+        "3-5 business days; contact billing support if both charges settle.",
+        "missing_step",
+    ),
+    (
+        "Can I export all project responses?",
+        "No, exports are unavailable.",
+        "The workspace owner can export them.",
+        "A workspace owner can export project responses from Project settings > Export. Choose "
+        "CSV or JSON, then confirm the PII responsibility notice.",
+        "wrong_facts",
+    ),
+    (
+        "The integration stopped syncing. What should I check?",
+        "Reinstall the entire application.",
+        "Check connection status before reinstalling.",
+        "Open Integrations and check the connection status and last sync error. Reauthorize the "
+        "connection first; reinstall only if reauthorization fails.",
+        "missing_step",
+    ),
+    (
+        "How long do deleted projects remain recoverable?",
+        "Deleted projects are always recoverable.",
+        "They are recoverable for 30 days.",
+        "Deleted projects remain in the workspace trash for 30 days. After that period they are "
+        "permanently removed and cannot be restored.",
+        "wrong_facts",
+    ),
+    (
+        "Why can't an editor invite new members?",
+        "The editor's browser is broken.",
+        "Only admins and owners can invite members.",
+        "Editors do not have permission to invite members. Ask a workspace admin or owner to send "
+        "the invitation from Workspace settings > Members.",
+        "wrong_facts",
+    ),
+    (
+        "My CSV import says invalid timestamp.",
+        "Remove the timestamp column.",
+        "Explain the accepted ISO-8601 format.",
+        "Format timestamps as ISO-8601, for example 2026-06-08T15:30:00Z. Keep the column mapped "
+        "after correcting invalid values, then preview the import again.",
+        "formatting",
+    ),
+    (
+        "Can I cancel a training job after it starts?",
+        "Yes, it always stops immediately.",
+        "Cancellation depends on provider state.",
+        "Cancellation is available only while the provider still accepts it. Open the job, request "
+        "cancellation, and verify the provider status before assuming charges have stopped.",
+        "wrong_facts",
+    ),
+    (
+        "Where can I see who approved a correction?",
+        "That information is not tracked.",
+        "The reviewer is shown in correction history.",
+        "Open the approved correction and view its history. LoopForge records the reviewer and "
+        "approval timestamp alongside the correction.",
+        "wrong_facts",
+    ),
+    (
+        "What does Passed eval gate mean?",
+        "The candidate is safe to deploy automatically.",
+        "It is evidence for further manual testing.",
+        "Passed eval gate means the candidate met the configured similarity thresholds. It is a "
+        "signal for further testing, not an automatic deployment decision.",
+        "hallucination",
+    ),
+]
+
+
+def seed_demo_workspace(session: Session) -> dict[str, str | int | bool]:
+    if session.scalar(select(func.count(Trace.id))):
+        raise ValueError("Demo seeding requires an empty workspace")
+
+    for group in range(4):
+        for index, (question, output, feedback, correction, tag) in enumerate(DEMO_CASES):
+            trace = Trace(
+                input=f"[DEMO {group + 1}.{index + 1}] {question}",
+                output=output,
+                model="support-agent-baseline-v2",
+                user_feedback=feedback,
+                feedback_source="api",
+                trace_metadata={
+                    "demo": True,
+                    "segment": ["billing", "admin", "support", "ops"][group],
+                },
+            )
+            trace.correction = Correction(
+                corrected_output=correction,
+                reviewer="demo-reviewer",
+                status=CorrectionStatus.approved.value,
+                tags=[tag],
+                approved_at=utcnow(),
+            )
+            session.add(trace)
+    session.commit()
+
+    dataset = compile_dataset(session)
+    job = TrainingJob(
+        dataset=dataset,
+        provider="mock",
+        base_model="support-agent-baseline-v2",
+        status=JobStatus.queued.value,
+        raw_status="queued",
+        simulated=True,
+    )
+    session.add(job)
+    session.commit()
+    submit_training_job(session, job.id)
+    eval_run = run_eval(
+        session,
+        job.id,
+        EvalCreate(baseline_model=job.base_model, pii_acknowledged=True),
+    )
+    return {
+        "seeded": True,
+        "traces": 40,
+        "dataset_id": dataset.id,
+        "dataset_version": dataset.version,
+        "job_id": job.id,
+        "eval_id": eval_run.id,
+    }

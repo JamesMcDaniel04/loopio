@@ -18,3 +18,5 @@ __pycache__/
 dist/
 build/
 generated/
+celerybeat-schedule*
+*.egg-info/
