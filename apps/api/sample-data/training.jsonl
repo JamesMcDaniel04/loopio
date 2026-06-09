@@ -1,0 +1,3 @@
+{"messages":[{"role":"user","content":"How do I reset my password?"},{"role":"assistant","content":"Open Settings, choose Security, then select Reset password."}]}
+{"messages":[{"role":"user","content":"Where can I download my invoice?"},{"role":"assistant","content":"Open Billing and select Download beside the invoice you need."}]}
+{"messages":[{"role":"user","content":"How can I contact support?"},{"role":"assistant","content":"Use the Support link in the workspace menu to open a ticket."}]}

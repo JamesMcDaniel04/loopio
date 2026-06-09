@@ -1,0 +1,13 @@
+{
+  "name": "loopforge",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "lint": "pnpm --filter web lint",
+    "typecheck": "pnpm --filter web typecheck",
+    "test:e2e": "pnpm --filter web test:e2e",
+    "generate:api": "pnpm --filter web generate:api"
+  }
+}
